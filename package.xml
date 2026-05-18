@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>msimu_cpp</name>
+  <version>0.1.0</version>
+  <description>Magnetic field simulation node – C++ port of mSIMU-version-ROS2</description>
+  <maintainer email="you@example.com">you</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>std_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>sim_interfaces</depend>
+
+  <!-- Math / geo -->
+  <depend>eigen3_cmake_module</depend>
+  <build_depend>libeigen3-dev</build_depend>
+  <!-- GeographicLib detected via pkg-config in CMakeLists.txt -->
+
+  <!-- JSON parsing (nlohmann/json – header-only, shipped with ROS2 Humble) -->
+  <depend>nlohmann-json-dev</depend>
+
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
