@@ -1,4 +1,5 @@
 #include "msimu_cpp/experiment.hpp"
+#include <algorithm>
 #include "msimu_cpp/utils/utilities_initialiser.hpp"
 
 namespace msimu {

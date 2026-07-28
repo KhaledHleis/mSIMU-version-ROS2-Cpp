@@ -75,6 +75,7 @@ Eigen::Vector3d nedToBody(const Eigen::Vector3d & vectorNed,
 Eigen::Vector3d lldToNed(const Eigen::Vector3d & lld,
                           const Eigen::Vector3d & ref)
 {
+  const double lon0   = ref.x();
   const double lat0   = ref.y();
   const double depth0 = ref.z();
 
@@ -84,13 +85,25 @@ Eigen::Vector3d lldToNed(const Eigen::Vector3d & lld,
       1.0   // scale factor k₀ = 1
   );
 
-  double x_east, y_north;   // TM output
-  tm.Forward(lat0,                 // central latitude
-             lld.y(), lld.x(),     // point lat, lon
-             x_east, y_north);
+  // NOTE: TransverseMercator::Forward(lon0, lat, lon, x, y) takes the CENTRAL
+  // MERIDIAN as its first argument, and returns a northing measured from the
+  // equator. Passing lat0 there (as the original code did) both selected a
+  // meridian ~53° away from the survey area and skipped the origin shift,
+  // producing a frame that disagreed with the Python simulator / GeoFrame by
+  // ~7.8e6 m in translation, ~18% in scale and ~45° in rotation.
+  double x_east, y_north;
+  tm.Forward(lon0, lld.y(), lld.x(), x_east, y_north);
+
+  // Northing of the reference point on the same meridian == pyproj's "+lat_0"
+  // false-northing offset. x_origin is identically 0 (lon == lon0) but is kept
+  // explicit for clarity.
+  double x_origin, y_origin;
+  tm.Forward(lon0, lat0, lon0, x_origin, y_origin);
 
   // ENU → NED: North=y, East=x, Down=depth−ref_depth
-  return Eigen::Vector3d(y_north, x_east, lld.z() - depth0);
+  return Eigen::Vector3d(y_north - y_origin,
+                         x_east  - x_origin,
+                         lld.z() - depth0);
 }
 
 Eigen::MatrixX3d lldToNedBatch(const Eigen::MatrixX3d & lld,
@@ -107,12 +120,9 @@ Eigen::MatrixX3d lldToNedBatch(const Eigen::MatrixX3d & lld,
 Eigen::Vector3d nedToLld(const Eigen::Vector3d & ned,
                           const Eigen::Vector3d & ref)
 {
+  const double lon0   = ref.x();
   const double lat0   = ref.y();
   const double depth0 = ref.z();
-
-  // NED → ENU: x_east = ned.y(), y_north = ned.x()
-  const double x_east  = ned.y();
-  const double y_north = ned.x();
 
   const GeographicLib::TransverseMercator tm(
       GeographicLib::Constants::WGS84_a(),
@@ -120,8 +130,17 @@ Eigen::Vector3d nedToLld(const Eigen::Vector3d & ned,
       1.0
   );
 
+  // Re-apply the origin offset removed in lldToNed, then invert about the
+  // correct central meridian.
+  double x_origin, y_origin;
+  tm.Forward(lon0, lat0, lon0, x_origin, y_origin);
+
+  // NED → ENU: x_east = ned.y(), y_north = ned.x()
+  const double x_east  = ned.y() + x_origin;
+  const double y_north = ned.x() + y_origin;
+
   double lat_out, lon_out;
-  tm.Reverse(lat0, x_east, y_north, lat_out, lon_out);
+  tm.Reverse(lon0, x_east, y_north, lat_out, lon_out);
 
   const double depth_out = ned.z() + depth0;
   return Eigen::Vector3d(lon_out, lat_out, depth_out);
